@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#3a0812" />
   <title>Mana Teen Patti Club</title>
   <style>
     body { margin:0; font-family: Arial, sans-serif; background:#1b0408; color:#fff; text-align:center; }
@@ -15,29 +16,49 @@
     .card { width:58px; height:82px; background:#fff; color:#1b0408; border-radius:8px; display:flex; flex-direction:column; justify-content:space-between; padding:6px; font-weight:bold; box-sizing:border-box; border:2px solid #d4af37; }
     .card.red { color:#c1121f; }
     .box { background:rgba(0,0,0,0.45); padding:16px; border-radius:12px; max-width:560px; margin:16px auto; }
-    input { padding:10px; border-radius:8px; border:none; width:65%; }
+    input, select { padding:10px; border-radius:8px; border:none; }
+    input { width:62%; }
     .invite-card { background:#2a060d; border:1px solid gold; padding:12px; border-radius:10px; margin-top:10px; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.82); display:none; align-items:center; justify-content:center; z-index:999; padding:16px; }
+    .modal-backdrop.show { display:flex; }
+    .modal { background:#2a060d; border:2px solid gold; border-radius:16px; padding:22px; max-width:380px; width:100%; }
+    .lang-grid { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+    .settings-panel { display:none; background:#2a060d; border:1px solid gold; border-radius:12px; max-width:560px; margin:12px auto; padding:14px; }
+    .settings-panel.show { display:block; }
+    .bonus-row { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:10px; }
   </style>
 </head>
 <body>
   <div class="topbar">
     <div>ID: <b id="myId">TPG-0000</b></div>
-    <div>Chips: <b id="myChips">1000</b></div>
+    <div><span id="lblChips">Chips</span>: <b id="myChips">1000</b></div>
     <div>
       <button class="btn" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
+      <button class="btn" id="settingsBtn" onclick="toggleSettings()">Settings</button>
     </div>
   </div>
 
-  <h2>Mana Teen Patti Club</h2>
+  <div class="settings-panel" id="settingsPanel">
+    <h3 id="settingsTitle">Settings</h3>
+    <label for="langSelect" id="lblLang">Language</label>
+    <select id="langSelect" onchange="changeLanguage(this.value)">
+      <option value="te">తెలుగు (Telugu)</option>
+      <option value="en">English</option>
+      <option value="hi">हिन्दी (Hindi)</option>
+    </select>
+    <button class="btn" onclick="toggleSettings()">Close</button>
+  </div>
+
+  <h2 id="appTitle">Mana Teen Patti Club</h2>
   <div class="table">
     <div class="stats">
-      <div>Room: <b id="roomCode">SOLO</b></div>
-      <div>Pot: <b id="potAmt">0</b></div>
-      <div>Turn: <b id="turnId">-</b></div>
+      <div><span id="lblRoom">Room</span>: <b id="roomCode">SOLO</b></div>
+      <div><span id="lblPot">Pot</span>: <b id="potAmt">0</b></div>
+      <div><span id="lblTurn">Turn</span>: <b id="turnId">-</b></div>
     </div>
     <p id="status">గేమ్ సిద్ధంగా ఉంది</p>
 
-    <div>నా కార్డులు:</div>
+    <div id="lblMyCards">నా కార్డులు:</div>
     <div class="cards" id="myCards"></div>
 
     <button class="btn" id="dealBtn" onclick="dealCards()">కార్డులు పంచు</button>
@@ -47,11 +68,44 @@
   </div>
 
   <div class="box">
-    <h3>స్నేహితుడిని Invite చేయండి</h3>
+    <h3 id="lblBonusTitle">Bonuses & Rewards</h3>
+    <div class="bonus-row">
+      <button class="btn" id="loginBonusBtn" onclick="claimLoginBonus()">Login Bonus (+200)</button>
+      <button class="btn" id="adBonusBtn" onclick="startAdBonus()">Watch Ad (+100)</button>
+    </div>
+    <div style="margin-top:12px;">
+      <input id="refCodeInput" placeholder="Referrer ID (ఉదా: TPG-1234)" />
+      <button class="btn" id="refBonusBtn" onclick="claimReferralBonus()">Referral (+150)</button>
+    </div>
+    <p id="bonusMsg"></p>
+  </div>
+
+  <div class="box">
+    <h3 id="lblInviteTitle">స్నేహితుడిని Invite చేయండి</h3>
     <input id="friendId" placeholder="Friend User ID (ఉదా: TPG-1234)" />
-    <button class="btn" onclick="sendInvite()">Invite</button>
+    <button class="btn" id="inviteBtn" onclick="sendInvite()">Invite</button>
     <p id="inviteMsg"></p>
     <div id="incomingInvites"></div>
+  </div>
+
+  <div class="modal-backdrop" id="langModal">
+    <div class="modal">
+      <h3>Select Language / భాష ఎంచుకోండి</h3>
+      <p style="font-size:14px; opacity:0.9;">First login / setup — later you can change this in Settings.</p>
+      <div class="lang-grid">
+        <button class="btn" onclick="selectFirstLanguage('te')">తెలుగు (Telugu)</button>
+        <button class="btn" onclick="selectFirstLanguage('en')">English</button>
+        <button class="btn" onclick="selectFirstLanguage('hi')">हिन्दी (Hindi)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="adModal">
+    <div class="modal">
+      <h3 id="adTitle">Sponsored Ad</h3>
+      <p id="adTimerText">Please wait 5s...</p>
+      <button class="btn" id="adClaimBtn" disabled onclick="finishAdBonus()">Claim +100</button>
+    </div>
   </div>
 
   <script type="module">
@@ -74,28 +128,207 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const i18n = {
+      te: {
+        chips: "Chips", settings: "Settings", settingsTitle: "Settings", langLabel: "భాష (Language)",
+        appTitle: "Mana Teen Patti Club", room: "Room", pot: "Pot", turn: "Turn",
+        ready: "గేమ్ సిద్ధంగా ఉంది", myCards: "నా కార్డులు:",
+        deal: "కార్డులు పంచు", bet50: "Bet 50", pack: "Pack", show: "Show",
+        bonusTitle: "బోనస్‌లు & రివార్డ్స్",
+        loginBonus: "Login Bonus (+200)", adBonus: "Watch Ad (+100)", refBonus: "Referral (+150)",
+        refPlaceholder: "Referrer ID (ఉదా: TPG-1234)",
+        inviteTitle: "స్నేహితుడిని Invite చేయండి", friendPlaceholder: "Friend User ID (ఉదా: TPG-1234)",
+        inviteBtn: "Invite", soundOn: "Sound: ON", soundOff: "Sound: OFF",
+        enterFriend: "ముందు Friend ID రాయండి.", selfInvite: "మీ సొంత ID కి Invite పంపలేరు.",
+        inviteSent: (fid, roomId) => `${fid} కి Invite పంపాము! (${roomId})`,
+        fromInvite: (from) => `<b>${from}</b> నుండి Invite వచ్చింది!`, joinRoom: "Join Room",
+        joinedRoom: (roomId) => `${roomId} లో జాయిన్ అయ్యారు.`,
+        soloDealt: "సోలో కార్డులు పంచాం (మల్టీప్లేయర్ కోసం Invite పంపండి).", noChips: "సరిపడా Chips లేవు!",
+        dealtMsg: (myId, host) => `${myId} కార్డులు పంచారు! మొదట ${host} టర్న్.`,
+        betMsg: (myId, amt, nextTurn) => `${myId} Bet ${amt} వేశారు! ఇప్పుడు ${nextTurn} టర్న్.`,
+        packMsg: (myId, winner, prize) => `${myId} Pack చేశారు! ${winner} గెలిచారు (${prize} Pot).`,
+        showMsg: (winner, prize) => `Show! విజేత ${winner} (${prize} Pot).`,
+        loginClaimed: "Daily Login Bonus +200 యాడ్ అయింది!",
+        loginWait: (hrs) => `మరో ${hrs} గంటల తర్వాత Login Bonus వస్తుంది.`,
+        refDone: "Referral Bonus +150 యాడ్ అయింది!",
+        refUsed: "మీరు ఇప్పటికే Referral Bonus వాడారు.",
+        refInvalid: "సరైన Referrer ID (సొంత ID కాకుండా) రాయండి.",
+        adWait: (s) => `Ad పూర్తవడానికి ${s} సెకన్లు...`,
+        adReady: "ఇప్పుడు +100 Chips క్లెయిమ్ చేయండి!",
+        adClaimed: "Watch Ad Bonus +100 యాడ్ అయింది!"
+      },
+      en: {
+        chips: "Chips", settings: "Settings", settingsTitle: "Settings", langLabel: "Language",
+        appTitle: "Mana Teen Patti Club", room: "Room", pot: "Pot", turn: "Turn",
+        ready: "Game is ready", myCards: "My Cards:",
+        deal: "Deal Cards", bet50: "Bet 50", pack: "Pack", show: "Show",
+        bonusTitle: "Bonuses & Rewards",
+        loginBonus: "Login Bonus (+200)", adBonus: "Watch Ad (+100)", refBonus: "Referral (+150)",
+        refPlaceholder: "Referrer ID (e.g. TPG-1234)",
+        inviteTitle: "Invite a Friend", friendPlaceholder: "Friend User ID (e.g. TPG-1234)",
+        inviteBtn: "Invite", soundOn: "Sound: ON", soundOff: "Sound: OFF",
+        enterFriend: "Please enter a Friend ID first.", selfInvite: "You cannot invite your own ID.",
+        inviteSent: (fid, roomId) => `Invite sent to ${fid}! (${roomId})`,
+        fromInvite: (from) => `Invite received from <b>${from}</b>!`, joinRoom: "Join Room",
+        joinedRoom: (roomId) => `Joined ${roomId}.`,
+        soloDealt: "Solo cards dealt (send an Invite for multiplayer).", noChips: "Not enough chips!",
+        dealtMsg: (myId, host) => `${myId} dealt cards! ${host}'s turn first.`,
+        betMsg: (myId, amt, nextTurn) => `${myId} placed Bet ${amt}! Now ${nextTurn}'s turn.`,
+        packMsg: (myId, winner, prize) => `${myId} packed! ${winner} won (${prize} Pot).`,
+        showMsg: (winner, prize) => `Show! Winner is ${winner} (${prize} Pot).`,
+        loginClaimed: "Daily Login Bonus +200 added!",
+        loginWait: (hrs) => `Come back in ${hrs}h for next Login Bonus.`,
+        refDone: "Referral Bonus +150 added!",
+        refUsed: "Referral bonus already claimed.",
+        refInvalid: "Enter a valid friend ID (not your own).",
+        adWait: (s) => `Ad finishes in ${s}s...`,
+        adReady: "Ad finished! Claim +100 chips.",
+        adClaimed: "Watch Ad Bonus +100 added!"
+      },
+      hi: {
+        chips: "Chips", settings: "Settings", settingsTitle: "Settings", langLabel: "भाषा (Language)",
+        appTitle: "Mana Teen Patti Club", room: "Room", pot: "Pot", turn: "Turn",
+        ready: "गेम तैयार है", myCards: "मेरे कार्ड:",
+        deal: "कार्ड बांटें", bet50: "Bet 50", pack: "Pack", show: "Show",
+        bonusTitle: "बोनस और रिवॉर्ड्स",
+        loginBonus: "Login Bonus (+200)", adBonus: "Watch Ad (+100)", refBonus: "Referral (+150)",
+        refPlaceholder: "Referrer ID (जैसे: TPG-1234)",
+        inviteTitle: "दोस्त को Invite करें", friendPlaceholder: "Friend User ID (जैसे: TPG-1234)",
+        inviteBtn: "Invite", soundOn: "Sound: ON", soundOff: "Sound: OFF",
+        enterFriend: "पहले Friend ID दर्ज करें।", selfInvite: "अपनी ही ID पर Invite नहीं भेज सकते।",
+        inviteSent: (fid, roomId) => `${fid} को Invite भेजा गया! (${roomId})`,
+        fromInvite: (from) => `<b>${from}</b> से Invite आया है!`, joinRoom: "Join Room",
+        joinedRoom: (roomId) => `${roomId} में जुड़ गए।`,
+        soloDealt: "सोलो कार्ड बांटे गए (मल्टीप्लेयर के लिए Invite भेजें)।", noChips: "पर्याप्त Chips नहीं हैं!",
+        dealtMsg: (myId, host) => `${myId} ने कार्ड बांटे! पहले ${host} की बारी।`,
+        betMsg: (myId, amt, nextTurn) => `${myId} ने Bet ${amt} लगाया! अब ${nextTurn} की बारी।`,
+        packMsg: (myId, winner, prize) => `${myId} ने Pack किया! ${winner} जीते (${prize} Pot)।`,
+        showMsg: (winner, prize) => `Show! विजेता ${winner} (${prize} Pot)।`,
+        loginClaimed: "Daily Login Bonus +200 मिल गया!",
+        loginWait: (hrs) => `${hrs} घंटे बाद Login Bonus मिलेगा।`,
+        refDone: "Referral Bonus +150 मिल गया!",
+        refUsed: "Referral bonus पहले ही मिल चुका है।",
+        refInvalid: "सही Referrer ID दर्ज करें।",
+        adWait: (s) => `Ad पूरा होने में ${s} सेकंड...`,
+        adReady: "अब +100 Chips क्लेम करें!",
+        adClaimed: "Watch Ad Bonus +100 मिल गया!"
+      }
+    };
+
     const savedId = sessionStorage.getItem("tpg_user_id");
     const myId = savedId || ("TPG-" + Math.floor(1000 + Math.random() * 9000));
     sessionStorage.setItem("tpg_user_id", myId);
     document.getElementById("myId").textContent = myId;
 
-    let currentRoom = null;
-    let roomData = null;
-    let unsubRoom = null;
-    let myChips = 1000;
+    let currentLang = localStorage.getItem("tpg_lang") || "te";
+    function t() { return i18n[currentLang] || i18n.te; }
 
-    let soundOn = true;
-    let audioCtx = null;
-    let bgInterval = null;
+    let myChips = Number(localStorage.getItem(`tpg_chips_${myId}`) || 1000);
+    function updateChips(delta) {
+      myChips = Math.max(0, myChips + delta);
+      localStorage.setItem(`tpg_chips_${myId}`, String(myChips));
+      document.getElementById("myChips").textContent = myChips;
+    }
+    document.getElementById("myChips").textContent = myChips;
 
-    const suits = ["♠", "♥", "♦", "♣"];
-    const ranks = [
-      { label: "2", val: 2 }, { label: "3", val: 3 }, { label: "4", val: 4 },
-      { label: "5", val: 5 }, { label: "6", val: 6 }, { label: "7", val: 7 },
-      { label: "8", val: 8 }, { label: "9", val: 9 }, { label: "10", val: 10 },
-      { label: "J", val: 11 }, { label: "Q", val: 12 }, { label: "K", val: 13 },
-      { label: "A", val: 14 }
-    ];
+    let currentRoom = null, roomData = null, unsubRoom = null, latestInvites = [];
+    let soundOn = true, audioCtx = null, bgInterval = null, adTimer = null;
+
+    function applyLanguage(lang) {
+      currentLang = i18n[lang] ? lang : "te";
+      localStorage.setItem("tpg_lang", currentLang);
+      document.documentElement.lang = currentLang;
+      document.getElementById("langSelect").value = currentLang;
+      const d = t();
+      document.getElementById("lblChips").textContent = d.chips;
+      document.getElementById("settingsBtn").textContent = d.settings;
+      document.getElementById("settingsTitle").textContent = d.settingsTitle;
+      document.getElementById("lblLang").textContent = d.langLabel;
+      document.getElementById("appTitle").textContent = d.appTitle;
+      document.getElementById("lblRoom").textContent = d.room;
+      document.getElementById("lblPot").textContent = d.pot;
+      document.getElementById("lblTurn").textContent = d.turn;
+      document.getElementById("lblMyCards").textContent = d.myCards;
+      document.getElementById("dealBtn").textContent = d.deal;
+      document.getElementById("betBtn").textContent = d.bet50;
+      document.getElementById("packBtn").textContent = d.pack;
+      document.getElementById("showBtn").textContent = d.show;
+      document.getElementById("lblBonusTitle").textContent = d.bonusTitle;
+      document.getElementById("loginBonusBtn").textContent = d.loginBonus;
+      document.getElementById("adBonusBtn").textContent = d.adBonus;
+      document.getElementById("refBonusBtn").textContent = d.refBonus;
+      document.getElementById("refCodeInput").placeholder = d.refPlaceholder;
+      document.getElementById("lblInviteTitle").textContent = d.inviteTitle;
+      document.getElementById("friendId").placeholder = d.friendPlaceholder;
+      document.getElementById("inviteBtn").textContent = d.inviteBtn;
+      document.getElementById("soundBtn").textContent = soundOn ? d.soundOn : d.soundOff;
+      if (!roomData?.lastText) document.getElementById("status").textContent = d.ready;
+      renderInvites();
+    }
+
+    window.selectFirstLanguage = (lang) => { applyLanguage(lang); document.getElementById("langModal").classList.remove("show"); };
+    window.changeLanguage = (lang) => applyLanguage(lang);
+    window.toggleSettings = () => document.getElementById("settingsPanel").classList.toggle("show");
+
+    window.claimLoginBonus = function () {
+      const key = `tpg_login_bonus_${myId}`;
+      const last = Number(localStorage.getItem(key) || 0);
+      const dayMs = 24 * 60 * 60 * 1000;
+      const now = Date.now();
+      if (now - last < dayMs) {
+        const hrs = Math.ceil((dayMs - (now - last)) / (60 * 60 * 1000));
+        document.getElementById("bonusMsg").textContent = t().loginWait(hrs);
+        return;
+      }
+      localStorage.setItem(key, String(now));
+      updateChips(200);
+      beep(780, 0.14);
+      document.getElementById("bonusMsg").textContent = t().loginClaimed;
+    };
+
+    window.claimReferralBonus = function () {
+      const key = `tpg_ref_used_${myId}`;
+      if (localStorage.getItem(key)) {
+        document.getElementById("bonusMsg").textContent = t().refUsed;
+        return;
+      }
+      const ref = document.getElementById("refCodeInput").value.trim().toUpperCase();
+      if (!ref || ref === myId || !ref.startsWith("TPG-")) {
+        document.getElementById("bonusMsg").textContent = t().refInvalid;
+        return;
+      }
+      localStorage.setItem(key, ref);
+      updateChips(150);
+      beep(880, 0.14);
+      document.getElementById("bonusMsg").textContent = t().refDone;
+    };
+
+    window.startAdBonus = function () {
+      let left = 5;
+      const modal = document.getElementById("adModal");
+      const txt = document.getElementById("adTimerText");
+      const btn = document.getElementById("adClaimBtn");
+      btn.disabled = true;
+      txt.textContent = t().adWait(left);
+      modal.classList.add("show");
+      clearInterval(adTimer);
+      adTimer = setInterval(() => {
+        left -= 1;
+        if (left > 0) txt.textContent = t().adWait(left);
+        else {
+          clearInterval(adTimer);
+          txt.textContent = t().adReady;
+          btn.disabled = false;
+        }
+      }, 1000);
+    };
+
+    window.finishAdBonus = function () {
+      document.getElementById("adModal").classList.remove("show");
+      updateChips(100);
+      beep(990, 0.18);
+      document.getElementById("bonusMsg").textContent = t().adClaimed;
+    };
 
     function initAudio() {
       if (!audioCtx) {
@@ -105,279 +338,139 @@
       if (audioCtx.state === "suspended") audioCtx.resume();
       if (!bgInterval && soundOn) startBgMusic();
     }
-
     function beep(freq, duration, type = "sine", vol = 0.08) {
       if (!soundOn || !audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.value = vol;
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = type; osc.frequency.value = freq; gain.gain.value = vol;
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + duration);
     }
-
     function startBgMusic() {
       const notes = [261.63, 329.63, 392.0, 329.63];
       let i = 0;
-      bgInterval = setInterval(() => {
-        if (soundOn && audioCtx) {
-          beep(notes[i % notes.length], 0.25, "triangle", 0.03);
-          i++;
-        }
-      }, 650);
+      bgInterval = setInterval(() => { if (soundOn && audioCtx) { beep(notes[i % notes.length], 0.25, "triangle", 0.03); i++; } }, 650);
     }
-
-    window.toggleSound = function () {
-      initAudio();
-      soundOn = !soundOn;
-      document.getElementById("soundBtn").textContent = soundOn ? "Sound: ON" : "Sound: OFF";
+    window.toggleSound = () => {
+      initAudio(); soundOn = !soundOn;
+      document.getElementById("soundBtn").textContent = soundOn ? t().soundOn : t().soundOff;
       if (soundOn) beep(520, 0.12);
     };
 
+    const suits = ["♠", "♥", "♦", "♣"];
+    const ranks = [
+      { label: "2", val: 2 }, { label: "3", val: 3 }, { label: "4", val: 4 }, { label: "5", val: 5 },
+      { label: "6", val: 6 }, { label: "7", val: 7 }, { label: "8", val: 8 }, { label: "9", val: 9 },
+      { label: "10", val: 10 }, { label: "J", val: 11 }, { label: "Q", val: 12 }, { label: "K", val: 13 }, { label: "A", val: 14 }
+    ];
     function buildDeck() {
       const deck = [];
-      for (const s of suits) {
-        for (const r of ranks) {
-          deck.push({ suit: s, label: r.label, val: r.val });
-        }
-      }
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-      }
+      for (const s of suits) for (const r of ranks) deck.push({ suit: s, label: r.label, val: r.val });
+      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
       return deck;
     }
-
     function scoreHand(cards) {
       if (!cards || cards.length !== 3) return [0];
       const vals = cards.map(c => c.val).sort((a, b) => b - a);
       const isFlush = cards[0].suit === cards[1].suit && cards[1].suit === cards[2].suit;
       const isTrail = vals[0] === vals[1] && vals[1] === vals[2];
-      const isSeq =
-        (vals[0] - vals[1] === 1 && vals[1] - vals[2] === 1) ||
-        (vals[0] === 14 && vals[1] === 3 && vals[2] === 2);
-
+      const isSeq = (vals[0] - vals[1] === 1 && vals[1] - vals[2] === 1) || (vals[0] === 14 && vals[1] === 3 && vals[2] === 2);
       if (isTrail) return [6, ...vals];
       if (isFlush && isSeq) return [5, ...vals];
       if (isSeq) return [4, ...vals];
       if (isFlush) return [3, ...vals];
-      if (vals[0] === vals[1] || vals[1] === vals[2]) {
-        const pairVal = vals[0] === vals[1] ? vals[0] : vals[1];
-        return [2, pairVal, ...vals];
-      }
+      if (vals[0] === vals[1] || vals[1] === vals[2]) return [2, vals[0] === vals[1] ? vals[0] : vals[1], ...vals];
       return [1, ...vals];
     }
-
     function compareHands(a, b) {
-      const sa = scoreHand(a);
-      const sb = scoreHand(b);
-      for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
-        const da = sa[i] || 0;
-        const db = sb[i] || 0;
-        if (da !== db) return da > db ? 1 : -1;
-      }
+      const sa = scoreHand(a), sb = scoreHand(b);
+      for (let i = 0; i < Math.max(sa.length, sb.length); i++) { const da = sa[i] || 0, db = sb[i] || 0; if (da !== db) return da > db ? 1 : -1; }
       return 0;
     }
-
     function renderCards(cards) {
-      const el = document.getElementById("myCards");
-      el.innerHTML = "";
+      const el = document.getElementById("myCards"); el.innerHTML = "";
       if (!cards || !cards.length) return;
       for (const c of cards) {
         const isRed = c.suit === "♥" || c.suit === "♦";
-        const div = document.createElement("div");
-        div.className = "card" + (isRed ? " red" : "");
+        const div = document.createElement("div"); div.className = "card" + (isRed ? " red" : "");
         div.innerHTML = `<div>${c.label}</div><div style="font-size:20px">${c.suit}</div><div>${c.suit}</div>`;
         el.appendChild(div);
       }
     }
-
     function syncUI(data) {
       roomData = data;
       document.getElementById("potAmt").textContent = data.pot ?? 0;
       document.getElementById("turnId").textContent = data.turn || "-";
       if (data.lastText) document.getElementById("status").textContent = data.lastText;
-
       const myHand = data.hands?.[myId];
-      if (myHand && !data.folded?.[myId]) {
-        renderCards(myHand);
-      } else if (data.folded?.[myId]) {
-        renderCards([]);
-      }
-
-      const isMyTurn = !data.turn || data.turn === myId;
-      const isRoundActive = data.status === "playing";
+      if (myHand && !data.folded?.[myId]) renderCards(myHand); else if (data.folded?.[myId]) renderCards([]);
+      const isMyTurn = !data.turn || data.turn === myId, isRoundActive = data.status === "playing";
       document.getElementById("betBtn").disabled = !currentRoom || !isRoundActive || !isMyTurn || data.folded?.[myId];
       document.getElementById("packBtn").disabled = !currentRoom || !isRoundActive || !isMyTurn || data.folded?.[myId];
       document.getElementById("showBtn").disabled = !currentRoom || !isRoundActive;
     }
-
     function listenRoom(roomId) {
       if (unsubRoom) unsubRoom();
-      currentRoom = roomId;
-      document.getElementById("roomCode").textContent = roomId;
-      unsubRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
-        if (!snap.exists()) return;
-        syncUI(snap.data());
-      });
+      currentRoom = roomId; document.getElementById("roomCode").textContent = roomId;
+      unsubRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => { if (snap.exists()) syncUI(snap.data()); });
     }
-
     window.dealCards = async function () {
-      initAudio();
-      beep(520, 0.08);
-      const deck = buildDeck();
-      const host = roomData?.host || myId;
-      const guest = roomData?.guest || myId;
-      const hands = { [host]: deck.slice(0, 3) };
-      if (guest !== host) hands[guest] = deck.slice(3, 6);
-
-      if (!currentRoom) {
-        renderCards(hands[myId]);
-        document.getElementById("status").textContent = "సోలో కార్డులు పంచాం (మల్టీప్లేయర్ కోసం Invite పంపండి).";
-        return;
-      }
-
-      await updateDoc(doc(db, "rooms", currentRoom), {
-        status: "playing",
-        hands,
-        folded: {},
-        pot: 0,
-        turn: host,
-        lastText: `${myId} కార్డులు పంచారు! మొదట ${host} టర్న్.`,
-        updatedAt: serverTimestamp()
-      });
+      initAudio(); beep(520, 0.08);
+      const deck = buildDeck(), host = roomData?.host || myId, guest = roomData?.guest || myId;
+      const hands = { [host]: deck.slice(0, 3) }; if (guest !== host) hands[guest] = deck.slice(3, 6);
+      if (!currentRoom) { renderCards(hands[myId]); document.getElementById("status").textContent = t().soloDealt; return; }
+      await updateDoc(doc(db, "rooms", currentRoom), { status: "playing", hands, folded: {}, pot: 0, turn: host, lastText: t().dealtMsg(myId, host), updatedAt: serverTimestamp() });
     };
-
     window.placeBet = async function (amt) {
-      initAudio();
-      if (!currentRoom || !roomData) return;
-      if (myChips < amt) {
-        document.getElementById("status").textContent = "సరిపడా Chips లేవు!";
-        return;
-      }
-      beep(880, 0.09, "sine", 0.07);
-      myChips -= amt;
-      document.getElementById("myChips").textContent = myChips;
-
+      initAudio(); if (!currentRoom || !roomData) return;
+      if (myChips < amt) { document.getElementById("status").textContent = t().noChips; return; }
+      beep(880, 0.09, "sine", 0.07); updateChips(-amt);
       const nextTurn = myId === roomData.host ? roomData.guest : roomData.host;
-      await updateDoc(doc(db, "rooms", currentRoom), {
-        pot: (roomData.pot || 0) + amt,
-        turn: nextTurn,
-        lastText: `${myId} Bet ${amt} వేశారు! ఇప్పుడు ${nextTurn} టర్న్.`,
-        updatedAt: serverTimestamp()
-      });
+      await updateDoc(doc(db, "rooms", currentRoom), { pot: (roomData.pot || 0) + amt, turn: nextTurn, lastText: t().betMsg(myId, amt, nextTurn), updatedAt: serverTimestamp() });
     };
-
     window.packHand = async function () {
-      initAudio();
-      if (!currentRoom || !roomData) return;
+      initAudio(); if (!currentRoom || !roomData) return;
       beep(240, 0.14, "sawtooth", 0.05);
-      const winner = myId === roomData.host ? roomData.guest : roomData.host;
-      const prize = roomData.pot || 0;
-      if (winner === myId) {
-        myChips += prize;
-        document.getElementById("myChips").textContent = myChips;
-      }
-      await updateDoc(doc(db, "rooms", currentRoom), {
-        status: "finished",
-        folded: { ...(roomData.folded || {}), [myId]: true },
-        pot: 0,
-        turn: "-",
-        lastText: `${myId} Pack చేశారు! ${winner} గెలిచారు (${prize} Pot).`,
-        updatedAt: serverTimestamp()
-      });
+      const winner = myId === roomData.host ? roomData.guest : roomData.host, prize = roomData.pot || 0;
+      if (winner === myId) updateChips(prize);
+      await updateDoc(doc(db, "rooms", currentRoom), { status: "finished", folded: { ...(roomData.folded || {}), [myId]: true }, pot: 0, turn: "-", lastText: t().packMsg(myId, winner, prize), updatedAt: serverTimestamp() });
     };
-
     window.showWinner = async function () {
-      initAudio();
-      if (!currentRoom || !roomData?.hands) return;
-      const p1 = roomData.host;
-      const p2 = roomData.guest;
-      const h1 = roomData.hands[p1];
-      const h2 = roomData.hands[p2];
-      const cmp = compareHands(h1, h2);
-      const winner = cmp >= 0 ? p1 : p2;
-      const prize = roomData.pot || 0;
-
-      beep(660, 0.15);
-      setTimeout(() => beep(990, 0.25), 140);
-
-      if (winner === myId) {
-        myChips += prize;
-        document.getElementById("myChips").textContent = myChips;
-      }
-
-      await updateDoc(doc(db, "rooms", currentRoom), {
-        status: "finished",
-        pot: 0,
-        turn: "-",
-        lastText: `Show! విజేత ${winner} (${prize} Pot).`,
-        updatedAt: serverTimestamp()
-      });
+      initAudio(); if (!currentRoom || !roomData?.hands) return;
+      const p1 = roomData.host, p2 = roomData.guest, winner = compareHands(roomData.hands[p1], roomData.hands[p2]) >= 0 ? p1 : p2, prize = roomData.pot || 0;
+      beep(660, 0.15); setTimeout(() => beep(990, 0.25), 140);
+      if (winner === myId) updateChips(prize);
+      await updateDoc(doc(db, "rooms", currentRoom), { status: "finished", pot: 0, turn: "-", lastText: t().showMsg(winner, prize), updatedAt: serverTimestamp() });
     };
-
     window.sendInvite = async function () {
-      initAudio();
-      beep(600, 0.1);
-      const fid = document.getElementById("friendId").value.trim().toUpperCase();
-      const msgEl = document.getElementById("inviteMsg");
-      if (!fid) { msgEl.textContent = "ముందు Friend ID రాయండి."; return; }
-      if (fid === myId) { msgEl.textContent = "మీ సొంత ID కి Invite పంపలేరు."; return; }
-
+      initAudio(); beep(600, 0.1);
+      const fid = document.getElementById("friendId").value.trim().toUpperCase(), msgEl = document.getElementById("inviteMsg");
+      if (!fid) { msgEl.textContent = t().enterFriend; return; }
+      if (fid === myId) { msgEl.textContent = t().selfInvite; return; }
       const roomId = "ROOM-" + Math.floor(100000 + Math.random() * 900000);
-      await setDoc(doc(db, "rooms", roomId), {
-        host: myId,
-        guest: fid,
-        status: "waiting",
-        pot: 0,
-        turn: myId,
-        hands: {},
-        folded: {},
-        lastText: `${myId} రూమ్ క్రియేట్ చేశారు`,
-        createdAt: serverTimestamp()
-      });
-
-      await addDoc(collection(db, "invites"), {
-        from: myId,
-        to: fid,
-        roomId,
-        status: "pending",
-        createdAt: serverTimestamp()
-      });
-
-      listenRoom(roomId);
-      msgEl.textContent = `${fid} కి Invite పంపాము! (${roomId})`;
+      await setDoc(doc(db, "rooms", roomId), { host: myId, guest: fid, status: "waiting", pot: 0, turn: myId, hands: {}, folded: {}, lastText: `${myId} -> ${roomId}`, createdAt: serverTimestamp() });
+      await addDoc(collection(db, "invites"), { from: myId, to: fid, roomId, status: "pending", createdAt: serverTimestamp() });
+      listenRoom(roomId); msgEl.textContent = t().inviteSent(fid, roomId);
     };
-
-    const q = query(collection(db, "invites"), where("to", "==", myId), where("status", "==", "pending"));
-    onSnapshot(q, (snapshot) => {
-      const box = document.getElementById("incomingInvites");
-      box.innerHTML = "";
-      snapshot.forEach((docSnap) => {
-        const inv = docSnap.data();
-        const div = document.createElement("div");
-        div.className = "invite-card";
-        div.innerHTML = `
-          <div><b>${inv.from}</b> నుండి Invite వచ్చింది!</div>
-          <button class="btn" id="join-${docSnap.id}">Join Room</button>
-        `;
+    function renderInvites() {
+      const box = document.getElementById("incomingInvites"); box.innerHTML = "";
+      latestInvites.forEach(({ id, inv }) => {
+        const div = document.createElement("div"); div.className = "invite-card";
+        div.innerHTML = `<div>${t().fromInvite(inv.from)}</div><button class="btn" id="join-${id}">${t().joinRoom}</button>`;
         box.appendChild(div);
-        document.getElementById(`join-${docSnap.id}`).onclick = async () => {
-          initAudio();
-          beep(740, 0.12);
-          await updateDoc(doc(db, "invites", docSnap.id), { status: "accepted" });
-          await updateDoc(doc(db, "rooms", inv.roomId), {
-            status: "active",
-            lastText: `${myId} రూమ్‌లో జాయిన్ అయ్యారు!`
-          });
-          listenRoom(inv.roomId);
-          document.getElementById("inviteMsg").textContent = `${inv.roomId} లో జాయిన్ అయ్యారు.`;
+        document.getElementById(`join-${id}`).onclick = async () => {
+          initAudio(); beep(740, 0.12);
+          await updateDoc(doc(db, "invites", id), { status: "accepted" });
+          await updateDoc(doc(db, "rooms", inv.roomId), { status: "active", lastText: t().joinedRoom(inv.roomId) });
+          listenRoom(inv.roomId); document.getElementById("inviteMsg").textContent = t().joinedRoom(inv.roomId);
         };
       });
+    }
+    const q = query(collection(db, "invites"), where("to", "==", myId), where("status", "==", "pending"));
+    onSnapshot(q, (snapshot) => {
+      latestInvites = []; snapshot.forEach((docSnap) => latestInvites.push({ id: docSnap.id, inv: docSnap.data() })); renderInvites();
     });
+    applyLanguage(currentLang);
+    if (!localStorage.getItem("tpg_lang")) document.getElementById("langModal").classList.add("show");
   </script>
 </body>
 </html>
