@@ -11,6 +11,7 @@
     .table { margin:24px auto; width:90%; max-width:520px; background:#0f5132; border:6px solid #d4af37; border-radius:140px; padding:36px 20px; }
     .box { background:rgba(0,0,0,0.45); padding:16px; border-radius:12px; max-width:520px; margin:16px auto; }
     input { padding:10px; border-radius:8px; border:none; width:65%; }
+    .invite-card { background:#2a060d; border:1px solid gold; padding:12px; border-radius:10px; margin-top:10px; }
   </style>
 </head>
 <body>
@@ -24,6 +25,7 @@
   <h2>Mana Teen Patti Club</h2>
   <div class="table">
     <p id="status">గేమ్ సిద్ధంగా ఉంది</p>
+    <p>Room: <b id="roomCode">SOLO</b></p>
     <button class="btn" onclick="playAction('card')">కార్డ్ వేయి</button>
     <button class="btn" onclick="playAction('chip')">బెట్ వేయి</button>
     <button class="btn" onclick="playAction('win')">గెలుపు</button>
@@ -34,11 +36,36 @@
     <input id="friendId" placeholder="Friend User ID (ఉదా: TPG-1234)" />
     <button class="btn" onclick="sendInvite()">Invite</button>
     <p id="inviteMsg"></p>
+    <div id="incomingInvites"></div>
   </div>
 
-  <script>
-    const myId = "TPG-" + Math.floor(1000 + Math.random() * 9000);
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getFirestore, doc, setDoc, addDoc, collection,
+      query, where, onSnapshot, updateDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAeOp-hLEU3R988PhrcIr2NC5-UwxaM1fw",
+      authDomain: "mana-teen-patti-club-3befe.firebaseapp.com",
+      projectId: "mana-teen-patti-club-3befe",
+      storageBucket: "mana-teen-patti-club-3befe.firebasestorage.app",
+      messagingSenderId: "589368329497",
+      appId: "1:589368329497:web:0478c4df122d0c4a603188",
+      measurementId: "G-SXQNPVPJX1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const savedId = localStorage.getItem("tpg_user_id");
+    const myId = savedId || ("TPG-" + Math.floor(1000 + Math.random() * 9000));
+    localStorage.setItem("tpg_user_id", myId);
     document.getElementById("myId").textContent = myId;
+
+    let currentRoom = null;
+    let unsubRoom = null;
 
     let soundOn = true;
     let audioCtx = null;
@@ -77,28 +104,105 @@
       }, 650);
     }
 
-    function toggleSound() {
+    window.toggleSound = function () {
       initAudio();
       soundOn = !soundOn;
       document.getElementById("soundBtn").textContent = soundOn ? "Sound: ON" : "Sound: OFF";
       if (soundOn) beep(520, 0.12);
+    };
+
+    function listenRoom(roomId) {
+      if (unsubRoom) unsubRoom();
+      currentRoom = roomId;
+      document.getElementById("roomCode").textContent = roomId;
+      unsubRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (data.lastText) {
+          document.getElementById("status").textContent = data.lastText;
+        }
+      });
     }
 
-    function playAction(type) {
+    window.playAction = async function (type) {
       initAudio();
-      if (type === "card") { beep(440, 0.08, "square", 0.05); document.getElementById("status").textContent = "కార్డ్ వేశారు!"; }
-      if (type === "chip") { beep(880, 0.09, "sine", 0.07); document.getElementById("status").textContent = "చిప్స్ బెట్ చేశారు!"; }
-      if (type === "win")  { beep(660, 0.15); setTimeout(() => beep(990, 0.25), 140); document.getElementById("status").textContent = "మీరు గెలిచారు!"; }
-    }
+      let text = "";
+      if (type === "card") { beep(440, 0.08, "square", 0.05); text = `${myId} కార్డ్ వేశారు!`; }
+      if (type === "chip") { beep(880, 0.09, "sine", 0.07); text = `${myId} చిప్స్ బెట్ చేశారు!`; }
+      if (type === "win")  { beep(660, 0.15); setTimeout(() => beep(990, 0.25), 140); text = `${myId} గెలిచారు!`; }
 
-    function sendInvite() {
+      document.getElementById("status").textContent = text;
+      if (currentRoom) {
+        await updateDoc(doc(db, "rooms", currentRoom), {
+          lastAction: type,
+          lastActor: myId,
+          lastText: text,
+          updatedAt: serverTimestamp()
+        });
+      }
+    };
+
+    window.sendInvite = async function () {
       initAudio();
       beep(600, 0.1);
-      const fid = document.getElementById("friendId").value.trim();
-      document.getElementById("inviteMsg").textContent = fid
-        ? fid + " కి Invite పంపడానికి Firebase కనెక్ట్ చేయాలి."
-        : "ముందు Friend ID రాయండి.";
-    }
+      const fid = document.getElementById("friendId").value.trim().toUpperCase();
+      const msgEl = document.getElementById("inviteMsg");
+      if (!fid) {
+        msgEl.textContent = "ముందు Friend ID రాయండి.";
+        return;
+      }
+      if (fid === myId) {
+        msgEl.textContent = "మీ సొంత ID కి Invite పంపలేరు.";
+        return;
+      }
+
+      const roomId = "ROOM-" + Math.floor(100000 + Math.random() * 900000);
+      await setDoc(doc(db, "rooms", roomId), {
+        host: myId,
+        guest: fid,
+        status: "waiting",
+        lastText: `${myId} రూమ్ క్రియేట్ చేశారు`,
+        createdAt: serverTimestamp()
+      });
+
+      await addDoc(collection(db, "invites"), {
+        from: myId,
+        to: fid,
+        roomId: roomId,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      listenRoom(roomId);
+      msgEl.textContent = `${fid} కి Invite పంపాము! (${roomId})`;
+    };
+
+    const q = query(collection(db, "invites"), where("to", "==", myId), where("status", "==", "pending"));
+    onSnapshot(q, (snapshot) => {
+      const box = document.getElementById("incomingInvites");
+      box.innerHTML = "";
+      snapshot.forEach((docSnap) => {
+        const inv = docSnap.data();
+        const div = document.createElement("div");
+        div.className = "invite-card";
+        div.innerHTML = `
+          <div><b>${inv.from}</b> నుండి Invite వచ్చింది!</div>
+          <button class="btn" id="join-${docSnap.id}">Join Room</button>
+        `;
+        box.appendChild(div);
+        document.getElementById(`join-${docSnap.id}`).onclick = async () => {
+          initAudio();
+          beep(740, 0.12);
+          await updateDoc(doc(db, "invites", docSnap.id), { status: "accepted" });
+          await updateDoc(doc(db, "rooms", inv.roomId), {
+            status: "active",
+            lastText: `${myId} రూమ్‌లో జాయిన్ అయ్యారు!`
+          });
+          listenRoom(inv.roomId);
+          document.getElementById("inviteMsg").textContent = `${inv.roomId} లో జాయిన్ అయ్యారు.`;
+        };
+      });
+    });
   </script>
 </body>
 </html>
