@@ -59,9 +59,9 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    const savedId = localStorage.getItem("tpg_user_id");
+    const savedId = sessionStorage.getItem("tpg_user_id");
     const myId = savedId || ("TPG-" + Math.floor(1000 + Math.random() * 9000));
-    localStorage.setItem("tpg_user_id", myId);
+    sessionStorage.setItem("tpg_user_id", myId);
     document.getElementById("myId").textContent = myId;
 
     let currentRoom = null;
