@@ -6,10 +6,15 @@
   <title>Mana Teen Patti Club</title>
   <style>
     body { margin:0; font-family: Arial, sans-serif; background:#1b0408; color:#fff; text-align:center; }
-    .topbar { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#3a0812; border-bottom:2px solid gold; }
-    .btn { background:linear-gradient(45deg,#d4af37,#ffd700); color:#1b0408; border:none; padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; margin:4px; }
-    .table { margin:24px auto; width:90%; max-width:520px; background:#0f5132; border:6px solid #d4af37; border-radius:140px; padding:36px 20px; }
-    .box { background:rgba(0,0,0,0.45); padding:16px; border-radius:12px; max-width:520px; margin:16px auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#3a0812; border-bottom:2px solid gold; flex-wrap:wrap; gap:8px; }
+    .btn { background:linear-gradient(45deg,#d4af37,#ffd700); color:#1b0408; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer; margin:4px; }
+    .btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .table { margin:20px auto; width:92%; max-width:560px; background:#0f5132; border:6px solid #d4af37; border-radius:36px; padding:24px 16px; }
+    .stats { display:flex; justify-content:space-around; flex-wrap:wrap; gap:8px; background:rgba(0,0,0,0.35); padding:10px; border-radius:12px; margin-bottom:14px; }
+    .cards { display:flex; justify-content:center; gap:10px; margin:14px 0; min-height:84px; }
+    .card { width:58px; height:82px; background:#fff; color:#1b0408; border-radius:8px; display:flex; flex-direction:column; justify-content:space-between; padding:6px; font-weight:bold; box-sizing:border-box; border:2px solid #d4af37; }
+    .card.red { color:#c1121f; }
+    .box { background:rgba(0,0,0,0.45); padding:16px; border-radius:12px; max-width:560px; margin:16px auto; }
     input { padding:10px; border-radius:8px; border:none; width:65%; }
     .invite-card { background:#2a060d; border:1px solid gold; padding:12px; border-radius:10px; margin-top:10px; }
   </style>
@@ -17,6 +22,7 @@
 <body>
   <div class="topbar">
     <div>ID: <b id="myId">TPG-0000</b></div>
+    <div>Chips: <b id="myChips">1000</b></div>
     <div>
       <button class="btn" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
     </div>
@@ -24,11 +30,20 @@
 
   <h2>Mana Teen Patti Club</h2>
   <div class="table">
+    <div class="stats">
+      <div>Room: <b id="roomCode">SOLO</b></div>
+      <div>Pot: <b id="potAmt">0</b></div>
+      <div>Turn: <b id="turnId">-</b></div>
+    </div>
     <p id="status">గేమ్ సిద్ధంగా ఉంది</p>
-    <p>Room: <b id="roomCode">SOLO</b></p>
-    <button class="btn" onclick="playAction('card')">కార్డ్ వేయి</button>
-    <button class="btn" onclick="playAction('chip')">బెట్ వేయి</button>
-    <button class="btn" onclick="playAction('win')">గెలుపు</button>
+
+    <div>నా కార్డులు:</div>
+    <div class="cards" id="myCards"></div>
+
+    <button class="btn" id="dealBtn" onclick="dealCards()">కార్డులు పంచు</button>
+    <button class="btn" id="betBtn" onclick="placeBet(50)">Bet 50</button>
+    <button class="btn" id="packBtn" onclick="packHand()">Pack</button>
+    <button class="btn" id="showBtn" onclick="showWinner()">Show</button>
   </div>
 
   <div class="box">
@@ -65,11 +80,22 @@
     document.getElementById("myId").textContent = myId;
 
     let currentRoom = null;
+    let roomData = null;
     let unsubRoom = null;
+    let myChips = 1000;
 
     let soundOn = true;
     let audioCtx = null;
     let bgInterval = null;
+
+    const suits = ["♠", "♥", "♦", "♣"];
+    const ranks = [
+      { label: "2", val: 2 }, { label: "3", val: 3 }, { label: "4", val: 4 },
+      { label: "5", val: 5 }, { label: "6", val: 6 }, { label: "7", val: 7 },
+      { label: "8", val: 8 }, { label: "9", val: 9 }, { label: "10", val: 10 },
+      { label: "J", val: 11 }, { label: "Q", val: 12 }, { label: "K", val: 13 },
+      { label: "A", val: 14 }
+    ];
 
     function initAudio() {
       if (!audioCtx) {
@@ -111,35 +137,186 @@
       if (soundOn) beep(520, 0.12);
     };
 
+    function buildDeck() {
+      const deck = [];
+      for (const s of suits) {
+        for (const r of ranks) {
+          deck.push({ suit: s, label: r.label, val: r.val });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function scoreHand(cards) {
+      if (!cards || cards.length !== 3) return [0];
+      const vals = cards.map(c => c.val).sort((a, b) => b - a);
+      const isFlush = cards[0].suit === cards[1].suit && cards[1].suit === cards[2].suit;
+      const isTrail = vals[0] === vals[1] && vals[1] === vals[2];
+      const isSeq =
+        (vals[0] - vals[1] === 1 && vals[1] - vals[2] === 1) ||
+        (vals[0] === 14 && vals[1] === 3 && vals[2] === 2);
+
+      if (isTrail) return [6, ...vals];
+      if (isFlush && isSeq) return [5, ...vals];
+      if (isSeq) return [4, ...vals];
+      if (isFlush) return [3, ...vals];
+      if (vals[0] === vals[1] || vals[1] === vals[2]) {
+        const pairVal = vals[0] === vals[1] ? vals[0] : vals[1];
+        return [2, pairVal, ...vals];
+      }
+      return [1, ...vals];
+    }
+
+    function compareHands(a, b) {
+      const sa = scoreHand(a);
+      const sb = scoreHand(b);
+      for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
+        const da = sa[i] || 0;
+        const db = sb[i] || 0;
+        if (da !== db) return da > db ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function renderCards(cards) {
+      const el = document.getElementById("myCards");
+      el.innerHTML = "";
+      if (!cards || !cards.length) return;
+      for (const c of cards) {
+        const isRed = c.suit === "♥" || c.suit === "♦";
+        const div = document.createElement("div");
+        div.className = "card" + (isRed ? " red" : "");
+        div.innerHTML = `<div>${c.label}</div><div style="font-size:20px">${c.suit}</div><div>${c.suit}</div>`;
+        el.appendChild(div);
+      }
+    }
+
+    function syncUI(data) {
+      roomData = data;
+      document.getElementById("potAmt").textContent = data.pot ?? 0;
+      document.getElementById("turnId").textContent = data.turn || "-";
+      if (data.lastText) document.getElementById("status").textContent = data.lastText;
+
+      const myHand = data.hands?.[myId];
+      if (myHand && !data.folded?.[myId]) {
+        renderCards(myHand);
+      } else if (data.folded?.[myId]) {
+        renderCards([]);
+      }
+
+      const isMyTurn = !data.turn || data.turn === myId;
+      const isRoundActive = data.status === "playing";
+      document.getElementById("betBtn").disabled = !currentRoom || !isRoundActive || !isMyTurn || data.folded?.[myId];
+      document.getElementById("packBtn").disabled = !currentRoom || !isRoundActive || !isMyTurn || data.folded?.[myId];
+      document.getElementById("showBtn").disabled = !currentRoom || !isRoundActive;
+    }
+
     function listenRoom(roomId) {
       if (unsubRoom) unsubRoom();
       currentRoom = roomId;
       document.getElementById("roomCode").textContent = roomId;
       unsubRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
         if (!snap.exists()) return;
-        const data = snap.data();
-        if (data.lastText) {
-          document.getElementById("status").textContent = data.lastText;
-        }
+        syncUI(snap.data());
       });
     }
 
-    window.playAction = async function (type) {
+    window.dealCards = async function () {
       initAudio();
-      let text = "";
-      if (type === "card") { beep(440, 0.08, "square", 0.05); text = `${myId} కార్డ్ వేశారు!`; }
-      if (type === "chip") { beep(880, 0.09, "sine", 0.07); text = `${myId} చిప్స్ బెట్ చేశారు!`; }
-      if (type === "win")  { beep(660, 0.15); setTimeout(() => beep(990, 0.25), 140); text = `${myId} గెలిచారు!`; }
+      beep(520, 0.08);
+      const deck = buildDeck();
+      const host = roomData?.host || myId;
+      const guest = roomData?.guest || myId;
+      const hands = { [host]: deck.slice(0, 3) };
+      if (guest !== host) hands[guest] = deck.slice(3, 6);
 
-      document.getElementById("status").textContent = text;
-      if (currentRoom) {
-        await updateDoc(doc(db, "rooms", currentRoom), {
-          lastAction: type,
-          lastActor: myId,
-          lastText: text,
-          updatedAt: serverTimestamp()
-        });
+      if (!currentRoom) {
+        renderCards(hands[myId]);
+        document.getElementById("status").textContent = "సోలో కార్డులు పంచాం (మల్టీప్లేయర్ కోసం Invite పంపండి).";
+        return;
       }
+
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        status: "playing",
+        hands,
+        folded: {},
+        pot: 0,
+        turn: host,
+        lastText: `${myId} కార్డులు పంచారు! మొదట ${host} టర్న్.`,
+        updatedAt: serverTimestamp()
+      });
+    };
+
+    window.placeBet = async function (amt) {
+      initAudio();
+      if (!currentRoom || !roomData) return;
+      if (myChips < amt) {
+        document.getElementById("status").textContent = "సరిపడా Chips లేవు!";
+        return;
+      }
+      beep(880, 0.09, "sine", 0.07);
+      myChips -= amt;
+      document.getElementById("myChips").textContent = myChips;
+
+      const nextTurn = myId === roomData.host ? roomData.guest : roomData.host;
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        pot: (roomData.pot || 0) + amt,
+        turn: nextTurn,
+        lastText: `${myId} Bet ${amt} వేశారు! ఇప్పుడు ${nextTurn} టర్న్.`,
+        updatedAt: serverTimestamp()
+      });
+    };
+
+    window.packHand = async function () {
+      initAudio();
+      if (!currentRoom || !roomData) return;
+      beep(240, 0.14, "sawtooth", 0.05);
+      const winner = myId === roomData.host ? roomData.guest : roomData.host;
+      const prize = roomData.pot || 0;
+      if (winner === myId) {
+        myChips += prize;
+        document.getElementById("myChips").textContent = myChips;
+      }
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        status: "finished",
+        folded: { ...(roomData.folded || {}), [myId]: true },
+        pot: 0,
+        turn: "-",
+        lastText: `${myId} Pack చేశారు! ${winner} గెలిచారు (${prize} Pot).`,
+        updatedAt: serverTimestamp()
+      });
+    };
+
+    window.showWinner = async function () {
+      initAudio();
+      if (!currentRoom || !roomData?.hands) return;
+      const p1 = roomData.host;
+      const p2 = roomData.guest;
+      const h1 = roomData.hands[p1];
+      const h2 = roomData.hands[p2];
+      const cmp = compareHands(h1, h2);
+      const winner = cmp >= 0 ? p1 : p2;
+      const prize = roomData.pot || 0;
+
+      beep(660, 0.15);
+      setTimeout(() => beep(990, 0.25), 140);
+
+      if (winner === myId) {
+        myChips += prize;
+        document.getElementById("myChips").textContent = myChips;
+      }
+
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        status: "finished",
+        pot: 0,
+        turn: "-",
+        lastText: `Show! విజేత ${winner} (${prize} Pot).`,
+        updatedAt: serverTimestamp()
+      });
     };
 
     window.sendInvite = async function () {
@@ -147,20 +324,18 @@
       beep(600, 0.1);
       const fid = document.getElementById("friendId").value.trim().toUpperCase();
       const msgEl = document.getElementById("inviteMsg");
-      if (!fid) {
-        msgEl.textContent = "ముందు Friend ID రాయండి.";
-        return;
-      }
-      if (fid === myId) {
-        msgEl.textContent = "మీ సొంత ID కి Invite పంపలేరు.";
-        return;
-      }
+      if (!fid) { msgEl.textContent = "ముందు Friend ID రాయండి."; return; }
+      if (fid === myId) { msgEl.textContent = "మీ సొంత ID కి Invite పంపలేరు."; return; }
 
       const roomId = "ROOM-" + Math.floor(100000 + Math.random() * 900000);
       await setDoc(doc(db, "rooms", roomId), {
         host: myId,
         guest: fid,
         status: "waiting",
+        pot: 0,
+        turn: myId,
+        hands: {},
+        folded: {},
         lastText: `${myId} రూమ్ క్రియేట్ చేశారు`,
         createdAt: serverTimestamp()
       });
@@ -168,7 +343,7 @@
       await addDoc(collection(db, "invites"), {
         from: myId,
         to: fid,
-        roomId: roomId,
+        roomId,
         status: "pending",
         createdAt: serverTimestamp()
       });
