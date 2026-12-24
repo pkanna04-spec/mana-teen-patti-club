@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mana Teen Patti Club</title>
+  <style>
+    body { margin:0; font-family: Arial, sans-serif; background:#1b0408; color:#fff; text-align:center; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#3a0812; border-bottom:2px solid gold; }
+    .btn { background:linear-gradient(45deg,#d4af37,#ffd700); color:#1b0408; border:none; padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; margin:4px; }
+    .table { margin:24px auto; width:90%; max-width:520px; background:#0f5132; border:6px solid #d4af37; border-radius:140px; padding:36px 20px; }
+    .box { background:rgba(0,0,0,0.45); padding:16px; border-radius:12px; max-width:520px; margin:16px auto; }
+    input { padding:10px; border-radius:8px; border:none; width:65%; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>ID: <b id="myId">TPG-0000</b></div>
+    <div>
+      <button class="btn" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
+    </div>
+  </div>
+
+  <h2>Mana Teen Patti Club</h2>
+  <div class="table">
+    <p id="status">గేమ్ సిద్ధంగా ఉంది</p>
+    <button class="btn" onclick="playAction('card')">కార్డ్ వేయి</button>
+    <button class="btn" onclick="playAction('chip')">బెట్ వేయి</button>
+    <button class="btn" onclick="playAction('win')">గెలుపు</button>
+  </div>
+
+  <div class="box">
+    <h3>స్నేహితుడిని Invite చేయండి</h3>
+    <input id="friendId" placeholder="Friend User ID (ఉదా: TPG-1234)" />
+    <button class="btn" onclick="sendInvite()">Invite</button>
+    <p id="inviteMsg"></p>
+  </div>
+
+  <script>
+    const myId = "TPG-" + Math.floor(1000 + Math.random() * 9000);
+    document.getElementById("myId").textContent = myId;
+
+    let soundOn = true;
+    let audioCtx = null;
+    let bgInterval = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (!bgInterval && soundOn) startBgMusic();
+    }
+
+    function beep(freq, duration, type = "sine", vol = 0.08) {
+      if (!soundOn || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = vol;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function startBgMusic() {
+      const notes = [261.63, 329.63, 392.0, 329.63];
+      let i = 0;
+      bgInterval = setInterval(() => {
+        if (soundOn && audioCtx) {
+          beep(notes[i % notes.length], 0.25, "triangle", 0.03);
+          i++;
+        }
+      }, 650);
+    }
+
+    function toggleSound() {
+      initAudio();
+      soundOn = !soundOn;
+      document.getElementById("soundBtn").textContent = soundOn ? "Sound: ON" : "Sound: OFF";
+      if (soundOn) beep(520, 0.12);
+    }
+
+    function playAction(type) {
+      initAudio();
+      if (type === "card") { beep(440, 0.08, "square", 0.05); document.getElementById("status").textContent = "కార్డ్ వేశారు!"; }
+      if (type === "chip") { beep(880, 0.09, "sine", 0.07); document.getElementById("status").textContent = "చిప్స్ బెట్ చేశారు!"; }
+      if (type === "win")  { beep(660, 0.15); setTimeout(() => beep(990, 0.25), 140); document.getElementById("status").textContent = "మీరు గెలిచారు!"; }
+    }
+
+    function sendInvite() {
+      initAudio();
+      beep(600, 0.1);
+      const fid = document.getElementById("friendId").value.trim();
+      document.getElementById("inviteMsg").textContent = fid
+        ? fid + " కి Invite పంపడానికి Firebase కనెక్ట్ చేయాలి."
+        : "ముందు Friend ID రాయండి.";
+    }
+  </script>
+</body>
+</html>
